@@ -860,7 +860,7 @@ function calc(){
 
   /* 고정비 예정액 */
   r.fixTotal = 0;
-  S.fix.forEach(function(f){ if(f.on) r.fixTotal += (f.amount||0); });
+  monthlyFixes().forEach(function(f){ if(f.on) r.fixTotal += (f.amount||0); });
   r.livingSpend = 0;
   for(var c in r.byCat) if(CATBUCKET[c]==='생활비') r.livingSpend += r.byCat[c];
   r.semiSpend = 0;
@@ -1290,7 +1290,7 @@ function vHome(){
   var dNow2 = (ym(nowD2) === S.month) ? nowD2.getDate() : dTot;
   if(budget > 0 && dNow2 >= 15){
     var fixLeft2 = 0, spentFix = 0;
-    S.fix.forEach(function(f){
+    monthlyFixes().forEach(function(f){
       if(!f.on) return;
       if(S.paid && S.paid[f.id]) spentFix += (f.amount||0); else fixLeft2 += (f.amount||0);
     });
@@ -1362,7 +1362,7 @@ function vHome(){
 
   /* 고정비 요약 */
   var paidSum=0, paidCnt=0, restSum=0, restCnt=0;
-  S.fix.forEach(function(f){
+  monthlyFixes().forEach(function(f){
     if(!f.on) return;
     if(S.paid && S.paid[f.id]){ paidSum += f.amount; paidCnt++; }
     else { restSum += f.amount; restCnt++; }
@@ -1549,7 +1549,7 @@ function calFs(n){
 /* ---------- 고정비 ---------- */
 /* 안 낸 것은 위에, 낸 것은 아래에 접어둡니다 */
 function vFix(){
-  var list = S.fix.slice().sort(function(a,b){ return a.day-b.day; });
+  var list = monthlyFixes().slice().sort(function(a,b){ return a.day-b.day; });
   var isPaid = function(f){ return !!(S.paid && S.paid[f.id]); };
   var todo = list.filter(function(f){ return !isPaid(f); });
   var done = list.filter(isPaid);
@@ -1820,7 +1820,7 @@ function vStat(){
     var foreV = 0;
     if(partial && trDay >= 15){
       var fixDone = 0, fixRest = 0;
-      S.fix.forEach(function(f){
+      monthlyFixes().forEach(function(f){
         if(!f.on) return;
         if(S.paid && S.paid[f.id]) fixDone += (f.amount||0); else fixRest += (f.amount||0);
       });
@@ -2453,6 +2453,45 @@ function editTx(id){
 }
 
 /* ---------- 고정비 편집 ---------- */
+/* 설정 시트에서 월별 예외와 해당 월부터 적용할 예정액을 읽습니다. */
+function plannedAmount(f, month){
+  var once = S.cfg['fixOnce_'+f.id+'_'+month];
+  if(once != null && once !== '') return Number(once);
+  var prefix = 'fixFrom_'+f.id+'_';
+  var latest = '';
+  Object.keys(S.cfg).forEach(function(key){
+    if(!key.startsWith(prefix)) return;
+    var start = key.slice(prefix.length);
+    if(start <= month && start > latest) latest = start;
+  });
+  return latest ? Number(S.cfg[prefix+latest]) : f.amount;
+}
+
+function monthlyFixes(){
+  return S.fix.map(function(f){
+    var actual = S.tx.find(function(t){ return t.id===fixTxId(f.id) && t.kind==='지출'; });
+    var amount = actual && S.paid && S.paid[f.id] ? actual.amount : plannedAmount(f,S.month);
+    return Object.assign({},f,{amount:amount});
+  });
+}
+
+function amountScope(){
+  return '<label class="f" for="amountScope">금액 적용 기간</label>'
+    + '<select class="fi" id="amountScope"><option value="once">'+monthLabel(S.month)+'만</option>'
+    + '<option value="from">'+monthLabel(S.month)+'부터 계속</option></select>';
+}
+
+async function saveAmount(f, amount, paid){
+  var recurring = sheetEl.querySelector('#amountScope').value==='from';
+  if(!paid && !recurring && amount===plannedAmount(f,S.month)) return;
+  var patch = {};
+  var suffix = f.id+'_'+S.month;
+  if(recurring) patch['fixFrom_'+suffix] = String(amount);
+  patch['fixOnce_'+suffix] = recurring ? '' : String(amount);
+  await call('saveCfg',patch);
+  Object.assign(S.cfg,patch);
+}
+
 function editFix(id){
   var f = id ? S.fix.filter(function(x){return x.id===id;})[0]
              : { id:uid(), name:'', amount:0, day:1, cat:'공과금', pay:'cash', who:'A', on:true };
@@ -2460,7 +2499,9 @@ function editFix(id){
   var isNew = !id;
   var h = '<h2>'+(isNew?'고정비 추가':'고정비 수정')+'</h2>'
     + '<label class="f">이름</label><input class="fi" id="f_n" value="'+esc(f.name)+'" placeholder="예: 대출금">'
-    + '<label class="f">금액</label><input class="fi" id="f_a" type="number" value="'+f.amount+'">'
+    + '<label class="f">예정 금액</label><input class="fi" id="f_a" type="number" value="'+plannedAmount(f,S.month)+'">'
+    + (isNew ? '' : amountScope())
+    + (S.paid && S.paid[id] ? '<div class="sub">납부한 금액은 기록 탭에서 수정해 주세요.</div>' : '')
     + '<label class="f">납부일 (매월)</label><input class="fi" id="f_d" type="number" min="1" max="31" value="'+f.day+'">'
     + '<label class="f">분류</label><select class="fi" id="f_c">'
     +   BUCKETS['고정'].concat(BUCKETS['비정기'], BUCKETS['생활비']).map(function(c){ return '<option'+(c===f.cat?' selected':'')+'>'+c+'</option>'; }).join('')
@@ -2486,15 +2527,29 @@ function editFix(id){
       call('saveFix', S.fix); closeSheet(); render(); toast('삭제했습니다');
     }, function(){ editFix(id); });
   };
-  sheetEl.querySelector('#f_ok').onclick = function(){
+  sheetEl.querySelector('#f_ok').onclick = async function(){
+    var amount = sheetEl.querySelector('#f_a').valueAsNumber;
+    if(!Number.isSafeInteger(amount) || amount<0){ toast('예정 금액을 원 단위로 입력해 주세요'); return; }
+    var original = f;
+    f = Object.assign({},original);
     f.name = sheetEl.querySelector('#f_n').value.trim() || '고정비';
-    f.amount = +sheetEl.querySelector('#f_a').value||0;
+    if(isNew) f.amount = amount;
     f.day = Math.min(31, Math.max(1, +sheetEl.querySelector('#f_d').value||1));
     f.cat = sheetEl.querySelector('#f_c').value;
     f.pay = sheetEl.querySelector('#f_p').value;
     f.who = who;
-    if(isNew) S.fix.push(f);
-    call('saveFix', S.fix); closeSheet(); render(); toast('저장했습니다');
+    this.disabled = true;
+    try {
+      if(!isNew) await saveAmount(original,amount,false);
+      if(isNew || Object.keys(f).some(function(k){ return original[k]!==f[k]; })){
+        var list = isNew ? S.fix.concat(f) : S.fix.map(function(x){ return x.id===id ? f : x; });
+        await call('saveFix', list);
+        S.fix = list;
+      }
+      if(this.isConnected) closeSheet();
+      render(); toast('저장했습니다');
+    } catch(e){ f=original; this.disabled=false; render(); toast('고정비 설정을 확인하고 다시 저장해 주세요'); }
+
   };
 }
 
@@ -2502,7 +2557,7 @@ function editFix(id){
 function fixTxId(id){ return 'fx_' + id + '_' + S.month; }
 
 function toggleFix(id){
-  var f = null; S.fix.forEach(function(x){ if(x.id===id) f=x; });
+  var f = null; monthlyFixes().forEach(function(x){ if(x.id===id) f=x; });
   if(!f) return;
   S.paid = S.paid || {};
 
@@ -2541,6 +2596,7 @@ function askFixAmount(f, dup){
   }
   h += '<label class="f">결제 금액</label>'
      + '<input class="fi" id="fx_amt" type="number" inputmode="numeric" value="'+f.amount+'">'
+    + amountScope()
      + '<div class="sub" style="margin-top:6px">'+p.n+' · '+f.cat+' · '+esc(nameOf(f.who))+' · '+f.day+'일</div>'
      + '<label class="f">어느 주머니에서 나갔나</label><div class="seg" id="fx_pk">'
      +   pickablePockets().map(function(x){ return '<button data-p="'+x.id+'" aria-pressed="'+(x.id==='living')+'">'+x.n+'</button>'; }).join('')
@@ -2558,8 +2614,17 @@ function askFixAmount(f, dup){
   });
   setTimeout(function(){ inpAmt.focus(); try{ inpAmt.select(); }catch(e){} }, 180);
 
-  function mark(makeTx){
-    var amt = +inpAmt.value || 0;
+  async function mark(makeTx){
+    var amt = inpAmt.valueAsNumber;
+    if(!Number.isSafeInteger(amt) || amt<0 || (makeTx && !amt)){ toast('납부 금액을 원 단위로 입력해 주세요'); return; }
+    if(makeTx && S.pendingTx[fixTxId(f.id)]){ toast('이 고정비 기록은 이미 저장 대기 중이에요.'); return; }
+    var ok = sheetEl.querySelector('#fx_ok'), skip = sheetEl.querySelector('#fx_skip');
+    if(ok.disabled) return;
+    ok.disabled = skip.disabled = true;
+    try { await saveAmount(f,amt,true); }
+    catch(e){ ok.disabled = skip.disabled = false; toast('금액을 저장하지 못했어요. 다시 시도해 주세요'); return; }
+    if(!ok.isConnected) return;
+    ok.disabled = skip.disabled = false;
     var saving;
     if(makeTx && amt > 0){
       var t = { id: fixTxId(f.id), date: S.month+'-'+p2(Math.min(f.day, lastDay(S.month))),
@@ -2571,8 +2636,8 @@ function askFixAmount(f, dup){
       S.tx = previous.filter(function(x){ return x.id!==t.id; });
       saving = submitTransactions([t]);
       if(!saving){ S.tx = previous; return; }
-      /* 금액이 달라졌으면 다음 달을 위해 고정비에도 반영 */
-      if(amt !== f.amount){ f.amount = amt; call('saveFix', S.fix); }
+
+
     }
     S.paid[f.id] = 1;
     closeSheet(); render();
@@ -2899,7 +2964,8 @@ function poll(){
     writeCache(want, r);
     /* 서버가 아직 모르는(하지만 이 기기가 방금 만든) 기록은 응답에 다시 얹어 지킵니다 */
     var tx = mergeTx(r.tx, S.month);
-    if(sig(tx)!==sig(S.tx) || JSON.stringify(r.paid||{})!==JSON.stringify(S.paid)
+    if(JSON.stringify(r.cfg||{})!==JSON.stringify(S.cfg) || JSON.stringify(r.fix||[])!==JSON.stringify(S.fix) ||
+       sig(tx)!==sig(S.tx) || JSON.stringify(r.paid||{})!==JSON.stringify(S.paid)
        || JSON.stringify(r.yearDed||null)!==JSON.stringify(S.yearDed||null)){
       S.tx = tx; S.paid = r.paid||{}; S.fix = r.fix||S.fix; S.cfg = r.cfg||S.cfg; S.prevPay = r.prevPay||{}; S.prevPayBank = r.prevPayBank||null; S.pocketPrior = r.pocketPrior||S.pocketPrior; S.trend = r.trend||S.trend; S.yearSave = r.yearSave||S.yearSave; S.yearDed = r.yearDed||S.yearDed; render();
     }
