@@ -271,8 +271,9 @@ main{flex:1;padding:14px 20px 170px}
 .chip.amt{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip.ghost{color:var(--muted);border-style:dashed}
 .chip small{opacity:.5;font-size:10px}
-#addFix{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%}
-#addFix svg{pointer-events:none}
+#addFix{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;vertical-align:middle}
+#addFix::after{content:"";position:absolute;inset:-9px}
+#addFix svg{width:16px;height:16px;pointer-events:none}
 #chips[hidden]{display:none}
 #chips{display:grid;grid-template-columns:1fr 1.4fr 1.12fr 1.05fr;gap:5px;padding-bottom:8px}
 #chips .chip{min-width:0;min-height:44px;border:1px solid var(--line2);border-radius:99px;background:var(--surface);font-size:13px;font-family:inherit;font-weight:600;color:var(--ink);padding:5px;display:flex;align-items:center;justify-content:center;gap:4px;touch-action:manipulation;cursor:pointer}
@@ -286,7 +287,6 @@ main{flex:1;padding:14px 20px 170px}
 .detail-fields label{min-width:0;font-size:13px;color:var(--muted)}
 .detail-fields .fi{display:block;margin-top:6px;color:var(--ink);min-width:0}
 .detail-fields .wide{grid-column:1/-1}
-.detail-fields #detailEx button{min-height:44px}
 @media(max-width:380px){.composer{padding-inline:10px}#chips .chip{font-size:12px;gap:2px;padding:3px}#chips .chip i{display:none}.detail-fields{grid-template-columns:1fr}}
 
 .save-status{margin:8px 20px 0;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--dim);border-radius:10px;font-size:13px}
@@ -2000,19 +2000,11 @@ function openEntryDetails(){
   if(d.kind==='지출'){
     html+='<label class="wide">출금 주머니<select class="fi" id="detailPocket">'
       +pickablePockets().map(function(p){ return '<option value="'+p.id+'"'+(p.id===d.pocket?' selected':'')+'>'+esc(p.n)+'</option>'; }).join('')
-      +'</select></label><div class="wide"><div class="f">카드 실적</div><div class="seg" id="detailEx" role="group" aria-label="카드 실적">'
-      +'<button type="button" data-x="0" aria-pressed="'+(!d.ex)+'">실적 포함</button>'
-      +'<button type="button" data-x="1" aria-pressed="'+(!!d.ex)+'">실적 제외</button></div></div>';
+      +'</select></label><label class="wide">카드 실적<select class="fi" id="detailEx">'
+      +'<option value="0"'+(!d.ex?' selected':'')+'>실적 포함</option>'
+      +'<option value="1"'+(d.ex?' selected':'')+'>실적 제외</option></select></label>';
   }
   openSheet(html+'</div><div class="btns"><button class="btn g" id="detailCancel">취소</button><button class="btn p" id="detailApply">적용하기</button></div>');
-  var excluded=!!d.ex;
-  var choices=sheetEl.querySelectorAll('#detailEx button');
-  choices.forEach(function(b){
-    b.onclick=function(){
-      excluded=b.dataset.x==='1';
-      choices.forEach(function(x){ x.setAttribute('aria-pressed',x===b); });
-    };
-  });
   sheetEl.querySelector('#detailCancel').onclick=closeSheet;
   sheetEl.querySelector('#detailApply').onclick=function(){
     var title=sheetEl.querySelector('#detailTitle').value.trim();
@@ -2024,7 +2016,7 @@ function openEntryDetails(){
     draftEdits.date=date;
     if(d.kind==='지출'){
       draftEdits.pocket=sheetEl.querySelector('#detailPocket').value;
-      draftEdits.ex=excluded;
+      draftEdits.ex=sheetEl.querySelector('#detailEx').value==='1';
     }
     if(!S.draft || title!==d.title || amount!==d.amount){
       inp.value=title+' '+(amount<0?'환불 ':'')+Math.abs(amount)+'원';
