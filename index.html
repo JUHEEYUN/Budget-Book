@@ -313,8 +313,9 @@ input,select,textarea{font-size:16px}
 /* ---------- misc ---------- */
 .empty{text-align:center;padding:52px 20px;color:var(--muted);font-size:13.5px;line-height:1.7}
 .empty b{display:block;color:var(--ink);font-size:15.5px;margin-bottom:7px;letter-spacing:-.03em}
-.toast{position:fixed;left:50%;bottom:118px;transform:translate(-50%,14px);background:var(--ink);color:#fff;padding:13px 18px;border-radius:10px;font-size:13.5px;z-index:50;opacity:0;transition:.25s;display:flex;gap:14px;align-items:center;max-width:88vw;box-shadow:0 8px 24px rgba(20,24,32,.2)}
-.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast{pointer-events:none;visibility:hidden;position:fixed;left:50%;bottom:118px;transform:translate(-50%,14px);background:var(--ink);color:#fff;padding:13px 18px;border-radius:10px;font-size:13.5px;z-index:50;opacity:0;transition:.25s;display:flex;gap:14px;align-items:center;max-width:88vw;box-shadow:0 8px 24px rgba(20,24,32,.2)}
+.toast.on{visibility:visible;opacity:1;transform:translate(-50%,0)}
+.toast.on button{pointer-events:auto}
 .toast button{background:transparent;border:0;color:#7FB0FF;font-weight:700;font-size:13.5px;font-family:inherit;cursor:pointer;padding:0}
 .banner{background:#FFF8E8;border-radius:var(--r2);padding:11px 14px;font-size:12.5px;color:#8A6000;margin-bottom:12px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -2018,6 +2019,7 @@ function restoreInput(){
 }
 
 function onInput(e){
+  if(inp.value) dismissToast();
   if(e && e.isComposing) return;
   var v = inp.value;
   if(v === parsedInput) return;
@@ -2294,6 +2296,14 @@ saveStatus.querySelector('button').onclick = function(){
 window.addEventListener('online', resumePending);
 
 function undoTransactions(list){
+  var label = list.length===1 ? list[0].title+' '+won(list[0].amount)+'원' : '방금 입력한 '+list.length+'건';
+  confirmSheet('입력 취소', label+'을 시트에서도 삭제할까요?', '삭제', function(){
+    closeSheet();
+    deleteSubmittedTransactions(list);
+  });
+}
+
+function deleteSubmittedTransactions(list){
   Promise.all(list.map(function(t){
     return call('deleteTx', t.id).then(function(){
       S.tx = S.tx.filter(function(x){ return x.id!==t.id; });
@@ -2310,6 +2320,7 @@ function undoTransactions(list){
    ========================================================= */
 var scrim = document.getElementById('scrim'), sheetEl = document.getElementById('sheet');
 function openSheet(html){
+  dismissToast();
   if(document.activeElement === inp) inp.blur();
   sheetEl.innerHTML = '<div class="grab"></div>'+html;
   scrim.classList.add('on'); sheetEl.classList.add('on');
@@ -2336,9 +2347,10 @@ function pickList(title, opts, cur, cb){
   sheetEl.querySelector('#pl_x').onclick = done;
   sheetEl.querySelectorAll('[data-v]').forEach(function(b){
     b.onclick = function(){
-      cb(b.dataset.v);
-      if(keep && inp.value !== keep) inp.value = keep;
-      closeSheet();
+      try {
+        if(keep && inp.value !== keep){ inp.value = keep; onInput(); }
+        cb(b.dataset.v);
+      } finally { closeSheet(); }
     };
   });
 }
@@ -2358,15 +2370,33 @@ function confirmSheet(title, body, okLabel, onOk, onBack){
     + '<div class="btns"><button class="btn g" id="cf_no">돌아가기</button>'
     + '<button class="btn d" id="cf_yes" style="flex:1">'+esc(okLabel)+'</button></div>');
   sheetEl.querySelector('#cf_no').onclick = function(){ if(onBack) onBack(); else closeSheet(); };
-  sheetEl.querySelector('#cf_yes').onclick = onOk;
+  sheetEl.querySelector('#cf_yes').onclick = function(){ this.disabled = true; onOk(); };
+}
+
+function dismissToast(){
+  clearTimeout(toast._t);
+  var t = document.getElementById('toast');
+  t.classList.remove('on');
+  t.replaceChildren();
 }
 
 function toast(msg, actLabel, act){
+  dismissToast();
   var t = document.getElementById('toast');
-  t.innerHTML = '<span>'+esc(msg)+'</span>' + (actLabel ? '<button>'+esc(actLabel)+'</button>' : '');
-  if(actLabel) t.querySelector('button').onclick = function(){ act(); t.classList.remove('on'); };
+  var actionable = actLabel && !inp.value && !sheetEl.classList.contains('on');
+  t.innerHTML = '<span>'+esc(msg)+'</span>';
+  if(actionable){
+    var button = document.createElement('button');
+    button.textContent = actLabel;
+    button.onclick = function(){
+      if(!t.contains(button) || !t.classList.contains('on')) return;
+      dismissToast();
+      act();
+    };
+    t.appendChild(button);
+  }
   t.classList.add('on');
-  clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('on'); }, 4200);
+  toast._t = setTimeout(dismissToast,4200);
 }
 
 /* ---------- 거래 편집 ---------- */
@@ -2958,7 +2988,7 @@ function poll(){
   var want = S.month, seq0 = S.writeSeq || 0;
   call('getState', S.month).then(function(r){
     polling = false;
-    if(!r || want !== S.month) return;
+    if(!r || want !== S.month || sheetEl.classList.contains('on') || inp.value) return;
     /* 받아오는 사이에 이 기기에서 쓴 게 있으면 옛날 응답이라 버리고 곧 다시 받아옵니다 */
     if(S.pending > 0 || (S.writeSeq||0) !== seq0){ setTimeout(poll, 1500); return; }
     writeCache(want, r);
