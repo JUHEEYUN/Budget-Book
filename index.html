@@ -271,9 +271,9 @@ main{flex:1;padding:14px 20px 170px}
 .chip.amt{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip.ghost{color:var(--muted);border-style:dashed}
 .chip small{opacity:.5;font-size:10px}
-#addFix{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;vertical-align:middle}
-#addFix::after{content:"";position:absolute;inset:-9px}
-#addFix svg{width:16px;height:16px;pointer-events:none}
+#addFix,#dedCfg{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;vertical-align:middle}
+#addFix::after,#dedCfg::after{content:"";position:absolute;inset:-9px}
+#addFix svg,#dedCfg svg{width:16px;height:16px;pointer-events:none}
 #chips[hidden]{display:none}
 #chips{display:grid;grid-template-columns:1fr 1.4fr 1.12fr 1.05fr;gap:5px;padding-bottom:8px}
 #chips .chip{min-width:0;min-height:44px;border:1px solid var(--line2);border-radius:99px;background:var(--surface);font-size:13px;font-family:inherit;font-weight:600;color:var(--ink);padding:5px;display:flex;align-items:center;justify-content:center;gap:4px;touch-action:manipulation;cursor:pointer}
@@ -1075,7 +1075,7 @@ function vDed(){
   var y = +S.month.split('-')[0];
   if(y < DED_START) return '';
   var h = '<div class="card"><div class="row"><h3 style="margin:0">연말정산 카드 혜택 <span style="font-weight:400">'+y+'</span></h3>'
-        + '<button class="chip" id="dedCfg">설정</button></div>';
+        + '<button type="button" class="chip" id="dedCfg" aria-label="연말정산 설정"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>';
   if(!S.yearDed){
     return h + '<div class="sub" style="padding:14px 0 4px">Apps Script의 Code.gs를 새 파일로 바꾸고 <b style="color:var(--ink)">새 버전으로 배포</b>하면 계산돼요.</div></div>';
   }
