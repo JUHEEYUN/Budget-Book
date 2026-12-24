@@ -286,7 +286,7 @@ main{flex:1;padding:14px 20px 170px}
 .detail-fields label{min-width:0;font-size:13px;color:var(--muted)}
 .detail-fields .fi{display:block;margin-top:6px;color:var(--ink);min-width:0}
 .detail-fields .wide{grid-column:1/-1}
-.detail-fields .check{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}
+.detail-fields #detailEx button{min-height:44px}
 @media(max-width:380px){.composer{padding-inline:10px}#chips .chip{font-size:12px;gap:2px;padding:3px}#chips .chip i{display:none}.detail-fields{grid-template-columns:1fr}}
 
 .save-status{margin:8px 20px 0;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--dim);border-radius:10px;font-size:13px}
@@ -2000,9 +2000,19 @@ function openEntryDetails(){
   if(d.kind==='지출'){
     html+='<label class="wide">출금 주머니<select class="fi" id="detailPocket">'
       +pickablePockets().map(function(p){ return '<option value="'+p.id+'"'+(p.id===d.pocket?' selected':'')+'>'+esc(p.n)+'</option>'; }).join('')
-      +'</select></label><label class="wide check"><input type="checkbox" id="detailEx"'+(d.ex?' checked':'')+'> 카드 실적 제외</label>';
+      +'</select></label><div class="wide"><div class="f">카드 실적</div><div class="seg" id="detailEx" role="group" aria-label="카드 실적">'
+      +'<button type="button" data-x="0" aria-pressed="'+(!d.ex)+'">실적 포함</button>'
+      +'<button type="button" data-x="1" aria-pressed="'+(!!d.ex)+'">실적 제외</button></div></div>';
   }
   openSheet(html+'</div><div class="btns"><button class="btn g" id="detailCancel">취소</button><button class="btn p" id="detailApply">적용하기</button></div>');
+  var excluded=!!d.ex;
+  var choices=sheetEl.querySelectorAll('#detailEx button');
+  choices.forEach(function(b){
+    b.onclick=function(){
+      excluded=b.dataset.x==='1';
+      choices.forEach(function(x){ x.setAttribute('aria-pressed',x===b); });
+    };
+  });
   sheetEl.querySelector('#detailCancel').onclick=closeSheet;
   sheetEl.querySelector('#detailApply').onclick=function(){
     var title=sheetEl.querySelector('#detailTitle').value.trim();
@@ -2014,7 +2024,7 @@ function openEntryDetails(){
     draftEdits.date=date;
     if(d.kind==='지출'){
       draftEdits.pocket=sheetEl.querySelector('#detailPocket').value;
-      draftEdits.ex=sheetEl.querySelector('#detailEx').checked;
+      draftEdits.ex=excluded;
     }
     if(!S.draft || title!==d.title || amount!==d.amount){
       inp.value=title+' '+(amount<0?'환불 ':'')+Math.abs(amount)+'원';
