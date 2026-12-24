@@ -265,6 +265,7 @@ main{flex:1;padding:14px 20px 170px}
 /* ---------- composer ---------- */
 .composer{position:fixed;left:0;right:0;bottom:0;z-index:30;transition:transform .18s ease-out;padding:16px 20px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,0) 0%,var(--bg) 30%)}
 .cwrap{max-width:480px;margin:0 auto}
+.chips[hidden]{display:none}
 .chips{display:grid;grid-template-columns:1fr 1.4fr 1.12fr 1.05fr;gap:5px;padding-bottom:8px}
 .chip{min-width:0;min-height:44px;border:1px solid var(--line2);border-radius:99px;background:var(--surface);font-size:13px;font-family:inherit;font-weight:600;color:var(--ink);padding:5px;display:flex;align-items:center;justify-content:center;gap:4px;touch-action:manipulation;cursor:pointer}
 .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -354,7 +355,7 @@ input,select,textarea{font-size:16px}
 
 <div class="composer" id="composer">
   <div class="cwrap">
-    <div class="chips" id="chips">
+    <div class="chips" id="chips" hidden>
       <button class="chip" data-c="kind"><span>지출</span><small>▾</small></button>
       <button class="chip" data-c="cat"><span>카테고리</span><small>▾</small></button>
       <button class="chip" data-c="pay"><i></i><span>카드</span><small>▾</small></button>
@@ -1950,7 +1951,16 @@ function currentEntry(){
   return S.draft || Object.assign({kind:'지출',cat:'',pay:S.lastPay,who:S.lastWho,
     date:defaultDate(),title:'',amount:0,pocket:'living',ex:false},draftEdits);
 }
+function revealChips(){ chipsEl.hidden=false; }
+inp.addEventListener('focus',revealChips);
+inp.addEventListener('click',revealChips);
+// 선택창이 열릴 때 입력창이 blur돼도 선택이 끝나기 전에는 접지 않는다.
+document.addEventListener('click',function(e){
+  if(inp.value.trim() || e.target.closest('#composer,#sheet,#scrim')) return;
+  chipsEl.hidden=true;
+},true);
 function drawChips(){
+  if(inp.value.trim()) revealChips();
   var batch = S.batch && S.batch.length ? S.batch : null;
   var d = batch ? batch[0] : currentEntry();
   function label(field, title, value, color){
@@ -2119,6 +2129,7 @@ inp.addEventListener('compositionend', function(){
 });
 
 function clearComposer(){
+  chipsEl.hidden=true;
   inp.value = '';
   onInput();
   inp.style.height = 'auto';
