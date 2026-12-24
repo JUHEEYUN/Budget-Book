@@ -271,6 +271,8 @@ main{flex:1;padding:14px 20px 170px}
 .chip.amt{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip.ghost{color:var(--muted);border-style:dashed}
 .chip small{opacity:.5;font-size:10px}
+#addFix{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%}
+#addFix svg{pointer-events:none}
 #chips[hidden]{display:none}
 #chips{display:grid;grid-template-columns:1fr 1.4fr 1.12fr 1.05fr;gap:5px;padding-bottom:8px}
 #chips .chip{min-width:0;min-height:44px;border:1px solid var(--line2);border-radius:99px;background:var(--surface);font-size:13px;font-family:inherit;font-weight:600;color:var(--ink);padding:5px;display:flex;align-items:center;justify-content:center;gap:4px;touch-action:manipulation;cursor:pointer}
@@ -1617,10 +1619,10 @@ function vFix(){
 
   if(!list.length){
     h += '<div class="empty" style="padding:26px 0"><b>고정비가 없습니다</b>매달 빠져나가는 항목을 등록해 두면<br>납부 여부를 체크할 수 있습니다.</div>'
-       + '<div style="text-align:center"><button class="chip" id="addFix" style="display:inline-flex">+ 항목</button></div></div>';
+       + '<div style="text-align:center"><button type="button" class="chip" id="addFix" aria-label="고정비 항목 추가"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div></div>';
   } else {
     h += '<div class="fsec"><b>아직 안 낸 것 <span class="num">'+todo.length+'건</span></b>'
-       +   '<button class="chip" id="addFix">+ 항목</button></div>';
+       +   '<button type="button" class="chip" id="addFix" aria-label="고정비 항목 추가"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>';
     if(todo.length) todo.forEach(function(f){ h += row(f, true); });
     else h += '<div class="sub" style="text-align:center;padding:22px 0">이번 달 고정비를 모두 냈어요</div>';
 
