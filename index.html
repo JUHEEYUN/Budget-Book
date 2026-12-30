@@ -335,6 +335,42 @@ input,select,textarea{font-size:16px}
 .toast button{background:transparent;border:0;color:#7FB0FF;font-weight:700;font-size:13.5px;font-family:inherit;cursor:pointer;padding:0}
 .banner{background:#FFF8E8;border-radius:var(--r2);padding:11px 14px;font-size:12.5px;color:#8A6000;margin-bottom:12px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.flow{margin:16px 0 10px}.flow summary,.flow .line{display:flex;justify-content:space-between;align-items:center;min-height:40px;font-size:14px}
+.flow summary{cursor:pointer;list-style:none}.flow summary::-webkit-details-marker{display:none}
+.flow summary>span{display:inline-flex;align-items:center;white-space:nowrap}.flow summary .chev{width:15px;height:15px;color:var(--muted);margin-left:6px;vertical-align:middle;transition:transform .2s}.flow details[open] .chev{transform:rotate(180deg)}
+.flow .line{min-height:29px;color:var(--sub);padding-left:12px;font-size:13px}
+.flow details{border-bottom:1px solid var(--line)}.flow details[open]{padding-bottom:8px}
+.flow details:last-child{border:none}.past{padding:13px 14px;background:var(--dim);border-radius:12px;font-size:13px}
+.past .sub{font-size:12px;margin-top:3px}.splitbar{height:8px;border-radius:10px;background:#edf0f4;display:flex;overflow:hidden}
+
+.stfund{margin:6px 0 26px}.stfund .splitbar{margin:17px 0 12px;height:10px;gap:2px}
+.stfund .key{display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px}
+.stfund .key i{height:8px;width:8px;border-radius:50%}
+.stfund .key b{margin-left:auto;font-size:15px}
+.stfund .key small{width:48px;text-align:right;color:var(--sub);font-size:12px}
+.stfund .past{margin:12px 0 5px}.stfund .flow{margin:0}
+.stfund summary{padding:4px 0;min-height:44px}.stfund summary>span{font-weight:600}
+.stfund .compare{display:grid;grid-template-columns:1fr auto auto;gap:11px 15px;padding:10px 0 5px;font-size:13px}
+.compare>*:not(:nth-child(3n+1)){text-align:right}
+.stfund .flow .line{padding:0;min-height:32px}
+@media(max-width:360px){.stfund .compare{gap:10px 7px;font-size:12px}.stfund .key{gap:5px;font-size:13px}}
+
+.sv .svamt{font-size:clamp(29px,8vw,35px);margin:3px 0 9px}
+.sv .svlist{margin:12px 0 26px}.sv .svitem+.svitem{border-top:1px solid var(--line)}
+.sv .svitem{display:flex;align-items:center;gap:15px;padding:11px 0}
+.sv .svitem>div{flex:1;min-width:0}
+.sv .svitem .row{font-size:14px;gap:6px}.sv .svitem .num{font-size:15px}
+.sv .svplus{display:grid;place-items:center;position:relative;background:white;border:1px solid var(--line2);border-radius:50%;width:28px;height:28px;padding:0;color:var(--ink);cursor:pointer}
+.sv .svplus:after{content:'';position:absolute;inset:-9px}
+.sv .svplus:active{background:var(--dim)}
+.sv .svplus svg{height:16px;width:16px}
+.sv .svbal{padding:17px 16px;background:var(--dim);border-radius:14px;margin-bottom:24px}
+.sv .svbal .row{font-size:14px;line-height:2.3}
+.sv .svbal .big{font-size:25px;margin:7px 0 12px}
+.sv .svpast{border-top:1px solid var(--line2);margin-top:8px;padding-top:8px}
+.sv summary{list-style:none;cursor:pointer}.sv summary::-webkit-details-marker{display:none}
+.sv details[open] .chev{transform:rotate(180deg)}
+
 </style>
 </head>
 <body>
@@ -1283,7 +1319,7 @@ function saveLocalCache(){
   if(!GAS || S.loading || S.needKey) return;
   writeCache(S.month, {
     cfg:S.cfg, tx:S.tx.filter(function(t){ return !S.pendingTx[t.id]; }), fix:S.fix, learn:S.learn, paid:S.paid,
-    prevPay:S.prevPay, prevPayBank:S.prevPayBank, pocketPrior:S.pocketPrior, trend:S.trend, yearSave:S.yearSave, yearDed:S.yearDed
+    funds:S.funds, prevPay:S.prevPay, prevPayBank:S.prevPayBank, pocketPrior:S.pocketPrior, trend:S.trend, yearSave:S.yearSave, yearDed:S.yearDed
   });
 }
 
@@ -1292,6 +1328,7 @@ function vHome(){
   var c = calc();
   var h = '';
 
+  if(S.month<'2027-01'){
   /* 예산 = 이번 달 수입. 고정비·생활비가 여기서 빠집니다.
      저축·투자는 다른 수입에서 나가므로 사용액에 넣지 않고,
      비상금·적금·투자에서 낸 지출도 이 통장에서 나간 게 아니라 뺍니다. */
@@ -1334,6 +1371,22 @@ function vHome(){
        + '</div>';
   }
 
+
+  }else{
+    var budget=c.income,used=c.spend-c.outOf.emg-c.outOf.dep-c.outOf.inv;
+    var left=budget-used-c.saving;
+    var incomeBy=function(w){return S.tx.reduce(function(n,t){return n+(t.kind==='수입'&&t.who===w?t.amount:0)},0)};
+    var sum=function(label,amount,items,color){
+      return '<details><summary><span>'+label+'<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><b class="num" style="color:'+color+'">'+won(amount)+'원</b></summary>'+items.map(function(row){return '<div class="line"><span>'+row[0]+'</span><span class="num">'+won(row[1])+'원</span></div>'}).join('')+'</details>';
+    };
+    var base=Math.max(1,budget,used+c.saving);
+    h+='<div class="card"><div class="sub">이번 달 여유자금</div><div class="big num" style="margin:7px 0 17px;'+(left<0?'color:var(--warn)':'')+'">'+won(left)+'<span class="u">원</span></div>'
+      +'<div class="splitbar"><i style="background:var(--ink);width:'+100*used/base+'%"></i><i style="background:var(--accent);width:'+100*c.saving/base+'%"></i></div>'
+      +'<div class="flow">'+sum('부부 합산 수입',budget,[['아내',incomeBy('A')],['남편',incomeBy('B')]],'var(--ok)')
+      +sum('이번 달 지출',-used,[['전체 소비',c.spend],['기존 주머니에서 결제',used-c.spend]],'var(--ink)')
+      +sum('저축·투자 이체',-c.saving,[['비상금',c.movedIn.emg],['적금',c.movedIn.dep],['투자',c.movedIn.inv]],'var(--accent)')+'</div>'
+      +'<div class="past"><div class="row"><span>지난달까지 누적 여윳돈</span><b class="num">'+priorText()+'원</b></div><div class="sub">2027년 1월부터 누적 · 이번 달 예산과 별도</div></div>';
+  }
   /* 지금 통장에 있는 돈 — 카드는 긁는 달과 빠지는 달이 달라 한 달치를 물려줍니다 */
   var billIds = {};
   PAYS.forEach(function(p){ if(p.bill>0) billIds[p.id]=1; });
@@ -1351,7 +1404,7 @@ function vHome(){
 
   h += '<div class="divider" style="margin:16px 0 0"></div>'
      +   '<button class="bankhead" id="bankToggle" aria-expanded="'+(S.bankOpen?'true':'false')+'">'
-     +     '<span class="bl">통장 잔고</span>'
+     +     '<span class="bl">'+(S.month<'2027-01'?'통장 잔고':'카드 결제일 반영 후 잔액')+'</span>'
      +     '<b class="num bv2'+(bank<0?' neg':'')+'">'+won(bank)+'원</b>'
      +     '<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>'
      +   '</button>'
@@ -1649,7 +1702,10 @@ function vFix(){
 }
 
 /* ---------- 저축 ---------- */
-function vSave(){
+function fundHistory(){return S.funds && S.funds.month===S.month?S.funds:{}}
+function hasHistory(){return S.month==='2027-01'||typeof fundHistory().prior==='number'}
+function priorText(){return hasHistory()?won(fundHistory().prior||0):'—'}
+function legacySave(){
   var c = calc();
   var plan = { emg:+(S.cfg.savEmg||400000), dep:+(S.cfg.savDep||600000), inv:+(S.cfg.savInv||1000000) };
   var total = plan.emg + plan.dep + plan.inv;
@@ -1734,12 +1790,64 @@ function vSave(){
 }
 
 /* ---------- 정산 ---------- */
+function vSave(){
+  if(S.month<"2027-01")return legacySave();
+  var c = calc();
+  var pri = S.pocketPrior || { emg:{i:0,o:0}, dep:{i:0,o:0}, inv:{i:0,o:0} };
+  var NAME = { emg:'비상금', dep:'적금', inv:'투자' };
+  var KEYS = ['emg','dep','inv'];
+
+
+  var h='<section class="sv"><div class="sub">이번 달 저축·투자</div>'
+    +'<div class="big num svamt">'+won(c.saving)+'<span class="u">원</span></div><div class="svlist">';
+  var balance=0,rows='',yearRows='',year=0;
+  function kv(name,value){if(!hasHistory()&&name==='전월까지 누적 여윳돈')return '<span class="sub">전월 누적액 확인 중</span>';return '<div class="row"><span>'+name+'</span><b class="num">'+won(value)+'원</b></div>'}
+  KEYS.forEach(function(k){
+    var value=c.movedIn[k];
+    var bal=Number(S.cfg[POCKET_BASE[k]]||0)+(pri[k]?.i||0)-(pri[k]?.o||0)+value-c.outOf[k];
+    var label=k==='inv'?'투자 원금':NAME[k];
+    balance+=bal;rows+=kv(label,bal);var annual=value+((fundHistory().year||{})[k]||0);year+=annual;yearRows+=kv(label,annual);
+    h+='<div class="svitem"><div class="row"><span>'+label+'</span><b class="num">'+won(value)+'원</b></div>'
+      +'<button class="svplus" data-sav="'+NAME[k]+'" aria-label="'+label+' 이체 기록"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>';
+  });
+  h+='</div>'
+    +'<div class="svbal"><b>현재 보유 자금</b><div class="big num">'+(hasHistory()?won(balance+(fundHistory().prior||0)):'—')+'<span class="u">원</span></div>'+rows
+    +'<div class="svpast">'+kv('전월까지 누적 여윳돈',fundHistory().prior||0)+'</div></div>'
+    +'<details><summary class="bankhead" style="padding:0"><b style="flex:1">'+S.month.slice(0,4)+'년 누적 이체</b><b class="num">'+(hasHistory()?won(year)+'원':'확인 중')+'</b><svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>'
+    +'<div class="svbal" style="margin-top:12px">'+(hasHistory()?yearRows:'')+'</div></details>'
+    +'</section>';
+  return h;
+}
+function settlement(c){
+  var spent=c.spend-c.outOf.emg-c.outOf.dep-c.outOf.inv, left=c.income-spent-c.saving;
+  var rows=[['지출',spent,'#283446'],['저축·투자',c.saving,'var(--accent)'],['남은 여유자금',left,'#14985F']];
+  function line(k,v){return '<div class="line"><span>'+k+'</span><span class="num">'+won(v)+'원</span></div>'}
+  function fold(k,v,body){return '<details><summary><span>'+k+'<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><b class="num">'+v+'</b></summary>'+body+'</details>'}
+  function inc(w){return S.tx.reduce(function(n,t){return n+(t.kind==='수입'&&t.who===w?t.amount:0)},0)}
+  var out='<div class="stfund"><div class="row"><b>이번 달 자금 흐름</b><span class="sub">부부 합산 수입</span></div>'
+    +'<div class="big num" style="font-size:32px;margin:8px 0">'+won(c.income)+'<span class="u">원</span></div>'
+    +'<div class="splitbar">'+rows.map(function(x){return '<i style="background:'+x[2]+';flex:'+Math.max(0,x[1])+'"></i>'}).join('')+'</div>'
+    +rows.map(function(x){return '<div class="key"><i style="background:'+x[2]+'"></i>'+x[0]+'<b class="num">'+won(x[1])+'원</b><small class="num">'+(c.income?(100*x[1]/c.income).toFixed(1)+'%':'—')+'</small></div>'}).join('');
+  var prev=fundHistory().prev,pm=+shiftMonth(S.month,-1).slice(5)+'월',cm=+S.month.slice(5)+'월';
+  function change(v){return v===0?'같아요':won(Math.abs(v))+'원 '+(v>0?'늘었어요':'줄었어요')}
+  if(prev){
+    out+='<div class="past"><b>'+pm+' 대비 소비가 '+change(c.spend-prev.spend)+'</b><div class="sub">투자 원금 이체액은 '+change(c.movedIn.inv-prev.inv)+'.</div></div>';
+  }
+  out+='<div class="flow">'+fold('수입 내역',won(c.income)+'원',line(esc(nameOf('A')),inc('A'))+line(esc(nameOf('B')),inc('B')))
+  +fold('저축·투자 내역',won(c.saving)+'원',line('비상금',c.movedIn.emg)+line('적금',c.movedIn.dep)+line('투자 원금',c.movedIn.inv));
+  if(prev){
+    var pairs=[['수입',prev.income,c.income],['지출',prev.spend,c.spend],['저축·투자',prev.saving,c.saving],['여유자금',prev.left,left]];
+    if(prev.other||c.spend!==spent)pairs.splice(2,0,['주머니 결제',prev.other,c.spend-spent]);
+    out+=fold('월별 비교',pm+' · '+cm,'<div class="compare num"><span class="sub">단위 원</span><b>'+pm+'</b><b>'+cm+'</b>'+pairs.map(function(x){return '<span>'+x[0]+'</span><span>'+won(x[1])+'</span><span>'+won(x[2])+'</span>'}).join('')+'</div>');
+  }
+  return out+'</div><div class="row sub" style="margin-top:12px"><span>지난달까지 누적 여윳돈</span><b class="num">'+priorText()+'원</b></div></div>';
+}
 function vStat(){
   var c = calc();
   var a = c.byWho.A||0, b = c.byWho.B||0;
 
   /* 누가 얼마 냈나 */
-  var h = '<div class="card"><h3>누가 얼마 냈나</h3><div class="nb">'
+  var h = (S.month>='2027-01'?settlement(c):'')+'<div class="card"><h3>사용자별 지출</h3><div class="nb">'
         + '<div class="item"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:var(--a);display:inline-block;flex:none"></span>'
         +   '<div class="g"><div class="n">'+esc(nameOf('A'))+'</div></div>'
         +   '<div class="v num">'+won(a)+'</div></div>'
@@ -1812,7 +1920,7 @@ function vStat(){
   h += '</div>';
 
   /* 카드별 — 카드사 색은 그대로 */
-  h += '<div class="card"><h3>카드별</h3><div class="nb">';
+  h += '<div class="card"><h3>결제수단별 지출</h3><div class="nb">';
   var any = false;
   /* 청구서와 대조하는 자리라 롯데는 두 장으로 나눠 보여줍니다 */
   PAYS.forEach(function(p){
@@ -1820,7 +1928,7 @@ function vStat(){
     if(!v) return;
     any = true;
     h += '<div class="item bandrow" data-pay="'+p.id+'" style="--c:'+p.bg+'">'
-       + '<div class="g"><div class="n">'+p.n+'</div></div><div class="v num">'+won(v)+'</div>'
+       + '<div class="g"><div class="n">'+p.n+'</div>'+(tgtOf(p)>0?'<div class="sub" style="color:var(--ok)">'+(c.perf[p.id]>=tgtOf(p)?'실적 달성':'실적까지 '+won(tgtOf(p)-c.perf[p.id])+'원')+'</div>':'')+'</div><div class="v num">'+won(v)+'</div>'
        + '<svg class="i lchev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></div>';
   });
   if(!any) h += '<div class="sub" style="text-align:center;padding:16px 0">기록이 없습니다.</div>';
@@ -2909,8 +3017,8 @@ function editAlloc(){
 /* ---------- 저축 이체 기록 ---------- */
 function saveTx(catName){
   var plan = { '비상금':+(S.cfg.savEmg||400000), '적금':+(S.cfg.savDep||600000), '투자':+(S.cfg.savInv||1000000) };
-  promptVal(catName+' 이체 금액', plan[catName]||0, function(v){
-    var amt = +v||0; if(!amt) return;
+  promptVal(catName+' 이체 금액', S.month>='2027-01' && calc().movedIn[POCKET_CAT[catName]] ? 0 : plan[catName]||0, function(v){
+    var amt = +v||0; if(!Number.isSafeInteger(amt)||amt<=0){toast('이체 금액을 확인해 주세요');return;}
     var t = { id:uid(), date:todayIn(S.month), kind:'저축', amount:amt, title:catName+' 이체',
               cat:catName, pay:'cash', who:S.lastWho, memo:'', ex:true, pocket:'living' };
     var saving = submitTransactions([t]);
@@ -3009,6 +3117,7 @@ function load(){
 
 /** 시트에서 받은(또는 저장해둔) 한 달치 상태를 화면 상태에 넣습니다 */
 function applyState(r, fromCache){
+  S.funds=r.funds||null;
   S.cfg = r.cfg||{}; S.tx = mergeTx(r.tx, S.month, fromCache); S.fix = r.fix||[]; S.learn = r.learn||{}; S.paid = r.paid||{};
   S.prevPay = r.prevPay||{}; S.prevPayBank = r.prevPayBank||null; S.pocketPrior = r.pocketPrior||null;
   S.trend = r.trend||[]; S.yearSave = r.yearSave||null; S.yearDed = r.yearDed||null;
@@ -3096,8 +3205,8 @@ function poll(){
     var tx = mergeTx(r.tx, S.month);
     if(JSON.stringify(r.cfg||{})!==JSON.stringify(S.cfg) || JSON.stringify(r.fix||[])!==JSON.stringify(S.fix) ||
        sig(tx)!==sig(S.tx) || JSON.stringify(r.paid||{})!==JSON.stringify(S.paid)
-       || JSON.stringify(r.yearDed||null)!==JSON.stringify(S.yearDed||null)){
-      S.tx = tx; S.paid = r.paid||{}; S.fix = r.fix||S.fix; S.cfg = r.cfg||S.cfg; S.prevPay = r.prevPay||{}; S.prevPayBank = r.prevPayBank||null; S.pocketPrior = r.pocketPrior||S.pocketPrior; S.trend = r.trend||S.trend; S.yearSave = r.yearSave||S.yearSave; S.yearDed = r.yearDed||S.yearDed; render();
+       || JSON.stringify(r.funds||null)!==JSON.stringify(S.funds||null) || JSON.stringify(r.pocketPrior||null)!==JSON.stringify(S.pocketPrior||null) || JSON.stringify(r.yearDed||null)!==JSON.stringify(S.yearDed||null)){
+      S.funds=r.funds||null; S.tx = tx; S.paid = r.paid||{}; S.fix = r.fix||S.fix; S.cfg = r.cfg||S.cfg; S.prevPay = r.prevPay||{}; S.prevPayBank = r.prevPayBank||null; S.pocketPrior = r.pocketPrior||S.pocketPrior; S.trend = r.trend||S.trend; S.yearSave = r.yearSave||S.yearSave; S.yearDed = r.yearDed||S.yearDed; render();
     }
   }).catch(function(){ polling = false; });
 }
